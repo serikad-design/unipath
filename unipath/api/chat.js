@@ -21,10 +21,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(500).json({
-      error: 'GEMINI_API_KEY is not configured. Add it to Vercel Environment Variables.',
+      error: 'API key is not configured. Add it to Vercel Environment Variables.',
     });
   }
 
@@ -79,7 +79,9 @@ export default async function handler(req, res) {
     }
 
     const data = await response.json();
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    const firstCandidate = Array.isArray(data?.candidates) ? data.candidates.at(0) : null;
+    const firstPart = Array.isArray(firstCandidate?.content?.parts) ? firstCandidate.content.parts.at(0) : null;
+    const reply = (firstPart?.text || '').trim();
 
     if (!reply) {
       return res.status(502).json({ error: 'Empty response from the model. Please try again.' });
@@ -91,7 +93,7 @@ export default async function handler(req, res) {
       return res.status(504).json({ error: 'The request timed out. Please try again.' });
     }
     console.error('UniPath chat API error:', error);
-    return res.status(500).json({ error: 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error: ' + error.message });
   } finally {
     clearTimeout(timeout);
   }
