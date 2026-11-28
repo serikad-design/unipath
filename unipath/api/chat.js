@@ -1,7 +1,3 @@
-// Vercel Serverless Function — the API key stays on the server.
-// Set OPENAI_API_KEY in Vercel -> Settings -> Environment Variables.
-// Works with an OpenAI key (sk-...) or an OpenRouter key (sk-or-v1-...).
-
 const SYSTEM_PROMPT = `You are UniPath AI — a professional university admissions consultant
 specialising in helping students from Kazakhstan and CIS countries gain admission to top
 international universities worldwide.
@@ -25,14 +21,13 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return res.status(500).json({
-      error: 'OPENAI_API_KEY is not configured. Add it to the deployment environment variables.',
+      error: 'GEMINI_API_KEY is not configured. Add it to Vercel Environment Variables.',
     });
   }
 
-  // Vercel parses JSON bodies automatically, but guard against a raw string body.
   let body = req.body;
   if (typeof body === 'string') {
     try {
@@ -47,58 +42,44 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'messages array is required' });
   }
 
-  const isOpenRouter = apiKey.startsWith('sk-or-');
-  const endpoint = isOpenRouter
-    ? 'https://openrouter.ai/api/v1/chat/completions'
-    : 'https://api.openai.com/v1/chat/completions';
-  const model =
-    process.env.OPENAI_MODEL || (isOpenRouter ? 'openai/gpt-4o-mini' : 'gpt-4o-mini');
-
-  // Keep only the last 12 turns and normalise to the chat-completions shape.
-  const history = messages
+  const contents = messages
     .slice(-12)
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
     .map((m) => ({
-      role: m.role,
-      content: String(m.content ?? '').slice(0, 4000),
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: String(m.content ?? '').slice(0, 4000) }],
     }));
 
-  const headers = {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${apiKey}`,
-  };
-  if (isOpenRouter) {
-    // OpenRouter asks for these; harmless if the host is unknown.
-    headers['HTTP-Referer'] = process.env.SITE_URL || 'https://unipath.vercel.app';
-    headers['X-Title'] = 'UniPath AI';
-  }
-
-  // Abort rather than hang until the serverless timeout.
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
 
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
-        max_tokens: 900,
-        temperature: 0.7,
-      }),
-    });
+    const response = await fetch(
+      `https://googleapis.com{apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents,
+          generationConfig: {
+            maxOutputTokens: 900,
+            temperature: 0.7,
+          },
+        }),
+      }
+    );
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       return res.status(response.status).json({
-        error: errorData?.error?.message || `Upstream API error: ${response.status}`,
+        error: errorData?.error?.message || `Gemini API error: ${response.status}`,
       });
     }
 
     const data = await response.json();
-    const reply = data?.choices?.[0]?.message?.content?.trim() || '';
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 
     if (!reply) {
       return res.status(502).json({ error: 'Empty response from the model. Please try again.' });
