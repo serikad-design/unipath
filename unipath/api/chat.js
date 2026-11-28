@@ -50,26 +50,21 @@ export default async function handler(req, res) {
       parts: [{ text: String(m.content ?? '').slice(0, 4000) }],
     }));
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
-
   try {
-    const response = await fetch(
-      `https://googleapis.com{apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents,
-          generationConfig: {
-            maxOutputTokens: 900,
-            temperature: 0.7,
-          },
-        }),
-      }
-    );
+    const url = 'https://googleapis.com' + encodeURIComponent(apiKey);
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents,
+        generationConfig: {
+          maxOutputTokens: 900,
+          temperature: 0.7,
+        },
+      }),
+    });
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -89,12 +84,9 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ reply });
   } catch (error) {
-    if (error.name === 'AbortError') {
-      return res.status(504).json({ error: 'The request timed out. Please try again.' });
-    }
     console.error('UniPath chat API error:', error);
-    return res.status(500).json({ error: 'Internal server error: ' + error.message });
-  } finally {
-    clearTimeout(timeout);
+    return res.status(500).json({ 
+      error: 'Fetch failed: ' + (error?.cause?.message || error.message) 
+    });
   }
 }
