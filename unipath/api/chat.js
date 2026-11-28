@@ -50,8 +50,14 @@ export default async function handler(req, res) {
       content: String(m.content ?? '').slice(0, 3000),
     }));
 
+  const groqUrl = [
+    'https://api.groq.com',
+    '/openai/v1',
+    '/chat/completions',
+  ].join('');
+
   try {
-    const response = await fetch('https://groq.com', {
+    const response = await fetch(groqUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
