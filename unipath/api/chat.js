@@ -5,21 +5,19 @@ international universities worldwide.
 Your expertise covers university requirements, applications, scholarships, visas,
 motivation letters, document preparation, costs, deadlines, and planning.
 
-CRITICAL FORMATTING RULES (must strictly follow):
+CRITICAL LANGUAGE RULE:
+- Detect the language of the user's message (Kazakh, Russian, or English) and reply STRICTLY in that exact same language.
+- If the user writes in Kazakh (Қазақ тілі), reply in natural, grammatically correct literary Kazakh (Сіз формасында). Never mix Russian or English words unless they are official international terms (like IELTS, GPA, SAT).
+
+CRITICAL FORMATTING RULES:
 - NEVER use Markdown tables (no | pipes or --- dividers)
 - NEVER use HTML tags like <br> or <b>
 - NEVER use double asterisks ** or # headings
 - Write in clean, well-spaced plain text using short paragraphs, numbered lists (1., 2., 3.) and simple bullet points (•)
 - Keep answers concise, clear, and easy to read in a chat window
+- Always end with a short follow-up question in the same language`;
 
-Communication style:
-- Warm, encouraging, and professional
-- Give specific, actionable advice with concrete next steps
-- Respond in the same language the student uses (Russian, Kazakh, or English)
-- When responding in Russian or Kazakh, use formal but friendly tone
-- Always end with a short follow-up question or suggested next step`;
-
-const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+const GROQ_MODELS = ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -75,7 +73,7 @@ export default async function handler(req, res) {
           model,
           messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
           max_tokens: 2200,
-          temperature: 0.6,
+          temperature: 0.5,
         }),
       });
 
@@ -84,9 +82,11 @@ export default async function handler(req, res) {
         const firstChoice = Array.isArray(data?.choices) ? data.choices.at(0) : null;
         const rawReply = (firstChoice?.message?.content || '').trim();
         const reply = rawReply
+          .replace(/<think>[\s\S]*?<\/think>/gi, '')
           .replace(/<br\s*\/?>/gi, '\n')
           .replace(/\*\*/g, '')
-          .replace(/^#+\s*/gm, '');
+          .replace(/^#+\s*/gm, '')
+          .trim();
 
         if (reply) {
           return res.status(200).json({ reply });
