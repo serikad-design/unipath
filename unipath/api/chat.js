@@ -51,9 +51,10 @@ export default async function handler(req, res) {
     }));
 
   try {
-    const url = 'https://googleapis.com' + encodeURIComponent(apiKey);
-    
-    const response = await fetch(url, {
+    const endpoint = new URL('https://googleapis.com');
+    endpoint.searchParams.set('key', apiKey);
+
+    const response = await fetch(endpoint.toString(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -85,8 +86,8 @@ export default async function handler(req, res) {
     return res.status(200).json({ reply });
   } catch (error) {
     console.error('UniPath chat API error:', error);
-    return res.status(500).json({ 
-      error: 'Fetch failed: ' + (error?.cause?.message || error.message) 
+    return res.status(500).json({
+      error: 'Fetch failed: ' + (error?.cause?.message || error.message),
     });
   }
 }
