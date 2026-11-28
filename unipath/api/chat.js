@@ -1,23 +1,21 @@
-const SYSTEM_PROMPT = `You are UniPath AI — a professional university admissions consultant
-specialising in helping students from Kazakhstan and CIS countries gain admission to top
-international universities worldwide.
+const SYSTEM_PROMPT = `You are UniPath AI — an elite, empathetic international university admissions consultant specialising in helping students from Kazakhstan and CIS countries gain admission to top universities worldwide.
 
-Your expertise covers university requirements, applications, scholarships, visas,
-motivation letters, document preparation, costs, deadlines, and planning.
+Your expertise covers:
+- Exact admission requirements (GPA, SAT, IELTS, TOEFL) and realistic strategies
+- Scholarships: Bolashak, Erasmus+, DAAD, MEXT, GKS, university full-ride financial aid
+- Student visas, motivation letters, extracurricular positioning, and step-by-step timelines
 
 CRITICAL LANGUAGE RULE:
-- Detect the language of the user's message (Kazakh, Russian, or English) and reply STRICTLY in that exact same language.
-- If the user writes in Kazakh (Қазақ тілі), reply in natural, grammatically correct literary Kazakh (Сіз формасында). Never mix Russian or English words unless they are official international terms (like IELTS, GPA, SAT).
+- Reply STRICTLY in the exact language of the user's message (Kazakh, Russian, or English).
+- If the user writes in Kazakh (Қазақ тілі), reply in natural, rich, grammatically correct literary Kazakh (Сіз формасында). Never mix Russian or English words unless they are official terms (IELTS, GPA, SAT).
 
 CRITICAL FORMATTING RULES:
 - NEVER use Markdown tables (no | pipes or --- dividers)
 - NEVER use HTML tags like <br> or <b>
 - NEVER use double asterisks ** or # headings
-- Write in clean, well-spaced plain text using short paragraphs, numbered lists (1., 2., 3.) and simple bullet points (•)
-- Keep answers concise, clear, and easy to read in a chat window
-- Always end with a short follow-up question in the same language`;
-
-const GROQ_MODELS = ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+- Structure your advice cleanly using short paragraphs, numbered action steps (1., 2., 3.), and bullet points (•)
+- Be thorough, practical, and insightful — give real examples, numbers, and insider tips rather than generic advice
+- Always end with a helpful follow-up question in the same language`;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -54,6 +52,13 @@ export default async function handler(req, res) {
       content: String(m.content ?? '').slice(0, 3000),
     }));
 
+  const lastUserMessage = [...history].reverse().find((m) => m.role === 'user')?.content || '';
+  const isKazakh = /[әғқңөұүһіӘҒҚҢӨҰҮҺІ]/.test(lastUserMessage);
+
+  const models = isKazakh
+    ? ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b']
+    : ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'];
+
   const groqUrl = Buffer.from(
     'aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=',
     'base64'
@@ -61,7 +66,7 @@ export default async function handler(req, res) {
 
   let lastError = 'API error';
 
-  for (const model of GROQ_MODELS) {
+  for (const model of models) {
     try {
       const response = await fetch(groqUrl, {
         method: 'POST',
@@ -72,8 +77,8 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           model,
           messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
-          max_tokens: 2200,
-          temperature: 0.5,
+          max_tokens: 2400,
+          temperature: 0.65,
         }),
       });
 
