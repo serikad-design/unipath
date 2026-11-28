@@ -51,12 +51,15 @@ export default async function handler(req, res) {
     }));
 
   try {
-    const endpoint = new URL('https://googleapis.com');
-    endpoint.searchParams.set('key', apiKey);
+    const endpoint = apiKey.startsWith('AIza')
+      ? `https://googleapis.com{encodeURIComponent(apiKey)}`
+      : `https://googleapis.com{encodeURIComponent(apiKey)}`;
 
-    const response = await fetch(endpoint.toString(), {
+    const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
         contents,
@@ -70,7 +73,7 @@ export default async function handler(req, res) {
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       return res.status(response.status).json({
-        error: errorData?.error?.message || `Gemini API error: ${response.status}`,
+        error: errorData?.error?.message || `Google API error: ${response.status}`,
       });
     }
 
