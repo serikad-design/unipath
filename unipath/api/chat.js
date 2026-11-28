@@ -51,9 +51,11 @@ export default async function handler(req, res) {
     }));
 
   try {
-    const endpoint = apiKey.startsWith('AIza')
-      ? `https://googleapis.com{encodeURIComponent(apiKey)}`
-      : `https://googleapis.com{encodeURIComponent(apiKey)}`;
+    const baseHost = apiKey.startsWith('AIza')
+      ? 'https://googleapis.com'
+      : 'https://googleapis.com';
+
+    const endpoint = baseHost + '?key=' + encodeURIComponent(apiKey);
 
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -73,7 +75,7 @@ export default async function handler(req, res) {
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       return res.status(response.status).json({
-        error: errorData?.error?.message || `Google API error: ${response.status}`,
+        error: errorData?.error?.message || 'Google API error: ' + response.status,
       });
     }
 
