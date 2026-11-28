@@ -50,8 +50,17 @@ export default async function handler(req, res) {
       parts: [{ text: String(m.content ?? '').slice(0, 3000) }],
     }));
 
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents,
+    generationConfig: {
+      maxOutputTokens: 700,
+      temperature: 0.7,
+    },
+  });
+
   try {
-    const response = await fetch(
+    let response = await fetch(
       'https://googleapis.com',
       {
         method: 'POST',
@@ -59,16 +68,24 @@ export default async function handler(req, res) {
           'Content-Type': 'application/json',
           'X-goog-api-key': apiKey,
         },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents,
-          generationConfig: {
-            maxOutputTokens: 700,
-            temperature: 0.7,
-          },
-        }),
+        body: payload,
       }
     );
+
+    if (response.status === 503) {
+      await new Promise((r) => setTimeout(r, 1500));
+      response = await fetch(
+        'https://googleapis.com',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-goog-api-key': apiKey,
+          },
+          body: payload,
+        }
+      );
+    }
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
