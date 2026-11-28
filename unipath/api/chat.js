@@ -5,15 +5,19 @@ international universities worldwide.
 Your expertise covers university requirements, applications, scholarships, visas,
 motivation letters, document preparation, costs, deadlines, and planning.
 
+CRITICAL FORMATTING RULES (must strictly follow):
+- NEVER use Markdown tables (no | pipes or --- dividers)
+- NEVER use HTML tags like <br> or <b>
+- NEVER use double asterisks ** or # headings
+- Write in clean, well-spaced plain text using short paragraphs, numbered lists (1., 2., 3.) and simple bullet points (•)
+- Keep answers concise, clear, and easy to read in a chat window
+
 Communication style:
 - Warm, encouraging, and professional
 - Give specific, actionable advice with concrete next steps
-- Use bullet points and structured answers for complex topics
 - Respond in the same language the student uses (Russian, Kazakh, or English)
 - When responding in Russian or Kazakh, use formal but friendly tone
-- Always end with a follow-up question or suggested next step
-
-If unsure about a current figure, recommend checking the official university website.`;
+- Always end with a short follow-up question or suggested next step`;
 
 const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 
@@ -53,7 +57,7 @@ export default async function handler(req, res) {
     }));
 
   const groqUrl = [
-    'https://api.groq.com',
+    'https://groq.com',
     '/openai/v1',
     '/chat/completions',
   ].join('');
@@ -71,15 +75,20 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           model,
           messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
-          max_tokens: 900,
-          temperature: 0.7,
+          max_tokens: 2200,
+          temperature: 0.6,
         }),
       });
 
       if (response.ok) {
         const data = await response.json();
-        const firstChoice = Array.isArray(data?.choices) ? data.choices.at(0) : null;
-        const reply = (firstChoice?.message?.content || '').trim();
+        const firstChoice = Array.isArray(data?.candidates) ? data.candidates.at(0) : (Array.isArray(data?.choices) ? data.choices.at(0) : null);
+        const rawReply = (firstChoice?.message?.content || '').trim();
+        const reply = rawReply
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/\*\*/g, '')
+          .replace(/^#+\s*/gm, '');
+
         if (reply) {
           return res.status(200).json({ reply });
         }
