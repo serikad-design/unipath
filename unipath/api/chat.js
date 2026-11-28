@@ -15,6 +15,8 @@ Communication style:
 
 If unsure about a current figure, recommend checking the official university website.`;
 
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -56,40 +58,39 @@ export default async function handler(req, res) {
     '/chat/completions',
   ].join('');
 
-  try {
-    const response = await fetch(groqUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + apiKey,
-      },
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
-        max_tokens: 900,
-        temperature: 0.7,
-      }),
-    });
+  let lastError = 'API error';
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      return res.status(response.status).json({
-        error: errorData?.error?.message || 'API error: ' + response.status,
+  for (const model of GROQ_MODELS) {
+    try {
+      const response = await fetch(groqUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + apiKey,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
+          max_tokens: 900,
+          temperature: 0.7,
+        }),
       });
+
+      if (response.ok) {
+        const data = await response.json();
+        const firstChoice = Array.isArray(data?.choices) ? data.choices.at(0) : null;
+        const reply = (firstChoice?.message?.content || '').trim();
+        if (reply) {
+          return res.status(200).json({ reply });
+        }
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        lastError = errorData?.error?.message || 'API error: ' + response.status;
+      }
+    } catch (error) {
+      lastError = 'Server error: ' + (error?.cause?.message || error.message);
     }
-
-    const data = await response.json();
-    const firstChoice = Array.isArray(data?.choices) ? data.choices.at(0) : null;
-    const reply = (firstChoice?.message?.content || '').trim();
-
-    if (!reply) {
-      return res.status(502).json({ error: 'Empty response from the model.' });
-    }
-
-    return res.status(200).json({ reply });
-  } catch (error) {
-    return res.status(500).json({
-      error: 'Server error: ' + (error?.cause?.message || error.message),
-    });
   }
+
+  return res.status(500).json({ error: lastError });
 }
