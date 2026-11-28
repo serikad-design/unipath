@@ -10,12 +10,27 @@ CRITICAL LANGUAGE RULE:
 - If the user writes in Kazakh (Қазақ тілі), reply in natural, rich, grammatically correct literary Kazakh (Сіз формасында). Never mix Russian or English words unless they are official terms (IELTS, GPA, SAT).
 
 CRITICAL FORMATTING RULES:
-- NEVER use Markdown tables (no | pipes or --- dividers)
+- NEVER use Markdown tables (strictly NO | pipe characters or --- table dividers)
 - NEVER use HTML tags like <br> or <b>
 - NEVER use double asterisks ** or # headings
 - Structure your advice cleanly using short paragraphs, numbered action steps (1., 2., 3.), and bullet points (•)
 - Be thorough, practical, and insightful — give real examples, numbers, and insider tips rather than generic advice
 - Always end with a helpful follow-up question in the same language`;
+
+function cleanText(raw) {
+  return raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/^\s*\|?[\s:-]+\|[\s|:-]*$/gm, '')
+    .replace(/^\s*\|\s*/gm, '• ')
+    .replace(/\s*\|\s*$/gm, '')
+    .replace(/\s*\|\s*/g, ' — ')
+    .replace(/\*\*/g, '')
+    .replace(/^#+\s*/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -86,12 +101,7 @@ export default async function handler(req, res) {
         const data = await response.json();
         const firstChoice = Array.isArray(data?.choices) ? data.choices.at(0) : null;
         const rawReply = (firstChoice?.message?.content || '').trim();
-        const reply = rawReply
-          .replace(/<think>[\s\S]*?<\/think>/gi, '')
-          .replace(/<br\s*\/?>/gi, '\n')
-          .replace(/\*\*/g, '')
-          .replace(/^#+\s*/gm, '')
-          .trim();
+        const reply = cleanText(rawReply);
 
         if (reply) {
           return res.status(200).json({ reply });
