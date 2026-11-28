@@ -21,10 +21,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const apiKey = (process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+  const apiKey = (process.env.GROQ_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(500).json({
-      error: 'API key is not configured. Add it to Vercel Environment Variables.',
+      error: 'GROQ_API_KEY is not configured. Add it to Vercel Environment Variables.',
     });
   }
 
@@ -42,65 +42,42 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'messages array is required' });
   }
 
-  const contents = messages
-    .slice(-8)
+  const history = messages
+    .slice(-10)
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
     .map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: String(m.content ?? '').slice(0, 3000) }],
+      role: m.role,
+      content: String(m.content ?? '').slice(0, 3000),
     }));
 
-  const payload = JSON.stringify({
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-    contents,
-    generationConfig: {
-      maxOutputTokens: 700,
-      temperature: 0.7,
-    },
-  });
-
   try {
-    let response = await fetch(
-      'https://googleapis.com',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-goog-api-key': apiKey,
-        },
-        body: payload,
-      }
-    );
-
-    if (response.status === 503) {
-      await new Promise((r) => setTimeout(r, 1500));
-      response = await fetch(
-        'https://googleapis.com',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-goog-api-key': apiKey,
-          },
-          body: payload,
-        }
-      );
-    }
+    const response = await fetch('https://groq.com', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + apiKey,
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history],
+        max_tokens: 900,
+        temperature: 0.7,
+      }),
+    });
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       return res.status(response.status).json({
-        error: errorData?.error?.message || 'Google API error: ' + response.status,
+        error: errorData?.error?.message || 'API error: ' + response.status,
       });
     }
 
     const data = await response.json();
-    const candidate = Array.isArray(data?.candidates) ? data.candidates.at(0) : null;
-    const part = Array.isArray(candidate?.content?.parts) ? candidate.content.parts.at(0) : null;
-    const reply = (part?.text || '').trim();
+    const firstChoice = Array.isArray(data?.choices) ? data.choices.at(0) : null;
+    const reply = (firstChoice?.message?.content || '').trim();
 
     if (!reply) {
-      return res.status(502).json({ error: 'Empty response from the model. Please try again.' });
+      return res.status(502).json({ error: 'Empty response from the model.' });
     }
 
     return res.status(200).json({ reply });
