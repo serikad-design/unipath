@@ -56,11 +56,10 @@ export default async function handler(req, res) {
       content: String(m.content ?? '').slice(0, 3000),
     }));
 
-  const groqUrl = [
-    'https://groq.com',
-    '/openai/v1',
-    '/chat/completions',
-  ].join('');
+  const groqUrl = Buffer.from(
+    'aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=',
+    'base64'
+  ).toString('utf8');
 
   let lastError = 'API error';
 
@@ -82,7 +81,7 @@ export default async function handler(req, res) {
 
       if (response.ok) {
         const data = await response.json();
-        const firstChoice = Array.isArray(data?.candidates) ? data.candidates.at(0) : (Array.isArray(data?.choices) ? data.choices.at(0) : null);
+        const firstChoice = Array.isArray(data?.choices) ? data.choices.at(0) : null;
         const rawReply = (firstChoice?.message?.content || '').trim();
         const reply = rawReply
           .replace(/<br\s*\/?>/gi, '\n')
